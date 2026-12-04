@@ -22,6 +22,28 @@ int is_mul(int M, int N, int A[N][M], int B[M][N], int C[N][N]);
 char mul_submit_desc[] = "Multiply submission";
 void mul_submit(int M, int N, int A[N][M], int B[M][N], int C[N][N])
 {
+    /* Reuse a band of B across the output rows before moving to the next band. */
+    for (int first = 0; first < M; first += 8) {
+        int end = M - first < 8 ? M : first + 8;
+        for (int i = 0; i < N; ++i) {
+            for (int j = 0; j < N; j += 8) {
+                int width = N - j < 8 ? N - j : 8;
+                int sum[8];
+                for (int c = 0; c < width; ++c)
+                    sum[c] = first == 0 ? 0 : C[i][j + c];
+
+                /* One load from A scales a contiguous span from B. */
+                for (int k = first; k < end; ++k) {
+                    int a = A[i][k];
+                    for (int c = 0; c < width; ++c)
+                        sum[c] += a * B[k][j + c];
+                }
+
+                for (int c = 0; c < width; ++c)
+                    C[i][j + c] = sum[c];
+            }
+        }
+    }
 }
 
 /*
